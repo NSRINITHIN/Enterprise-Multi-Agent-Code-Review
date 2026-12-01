@@ -107,12 +107,27 @@ Return your complete analysis as a valid JSON object matching the ReviewReport s
           try {
             let resultData: ReviewReport | null = null;
 
-            // Try to get structured_output first (if outputFormat was used)
+            // Try multiple locations to extract the result
+            // 1. First try structured_output (SDK returns this when outputFormat is used)
             if (eventAny.structured_output) {
               logger.info('Using structured_output from result event');
               resultData = eventAny.structured_output;
             }
-            // Fall back to parsing text if available
+            // 2. Try message.content blocks (SDK places text responses here)
+            else if (eventAny.message?.content && Array.isArray(eventAny.message.content)) {
+              logger.info('Extracting from message.content blocks');
+              for (const block of eventAny.message.content) {
+                if (block.type === 'text') {
+                  logger.info('Found text block in message.content');
+                  const jsonMatch = block.text.match(/\{[\s\S]*\}/);
+                  if (jsonMatch) {
+                    resultData = JSON.parse(jsonMatch[0]);
+                    break;
+                  }
+                }
+              }
+            }
+            // 3. Try result.text as fallback
             else if (eventAny.result?.text) {
               logger.info('Parsing result text from result event');
               const jsonMatch = eventAny.result.text.match(/\{[\s\S]*\}/);
@@ -120,11 +135,12 @@ Return your complete analysis as a valid JSON object matching the ReviewReport s
                 resultData = JSON.parse(jsonMatch[0]);
               }
             }
-            // Also check for content blocks
+            // 4. Try direct content blocks
             else if (eventAny.content && Array.isArray(eventAny.content)) {
+              logger.info('Extracting from direct content blocks');
               for (const block of eventAny.content) {
                 if (block.type === 'text') {
-                  logger.info('Extracting text from content block');
+                  logger.info('Found text block in content');
                   const jsonMatch = block.text.match(/\{[\s\S]*\}/);
                   if (jsonMatch) {
                     resultData = JSON.parse(jsonMatch[0]);
@@ -135,13 +151,23 @@ Return your complete analysis as a valid JSON object matching the ReviewReport s
             }
 
             if (!resultData) {
+              logger.error('Could not extract result from event', {
+                eventKeys: Object.keys(eventAny),
+                hasStructuredOutput: !!eventAny.structured_output,
+                hasMessageContent: !!eventAny.message?.content,
+                hasResultText: !!eventAny.result?.text,
+                hasContent: !!eventAny.content,
+              });
               throw new Error('No valid result data found in Agent SDK response');
             }
 
             // Validate against schema
             const validated = ReviewReportSchema.safeParse(resultData);
             if (!validated.success) {
-              logger.error('Schema validation failed', validated.error);
+              logger.error('Schema validation failed', {
+                errors: validated.error.errors,
+                receivedData: JSON.stringify(resultData).substring(0, 500),
+              });
               throw new ReviewError(
                 'VALIDATION_ERROR',
                 'Agent response did not match ReviewReport schema',
@@ -150,6 +176,7 @@ Return your complete analysis as a valid JSON object matching the ReviewReport s
             }
 
             report = validated.data;
+            logger.info('Successfully validated and parsed review report');
           } catch (error) {
             if (error instanceof ReviewError) throw error;
             throw new ReviewError(
