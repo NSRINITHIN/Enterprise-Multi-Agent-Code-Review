@@ -6,6 +6,7 @@
  */
 
 import { query } from '@anthropic-ai/claude-agent-sdk';
+import { zodToJsonSchema } from 'zod-to-json-schema';
 import { ReviewReport, ReviewReportSchema, ReviewError } from './types/index.js';
 import { orchestratorPrompt } from './prompts/index.js';
 import {
@@ -62,6 +63,10 @@ Return your complete analysis as a valid JSON object matching the ReviewReport s
         agents: ['code-quality-analyzer', 'test-coverage-analyzer', 'refactoring-suggester'],
       });
 
+      // Convert ReviewReportSchema to JSON Schema for structured output
+      // @ts-ignore - Complex Zod schema causes type instantiation issues
+      const outputJsonSchema = zodToJsonSchema(ReviewReportSchema);
+
       // Use Claude Agent SDK query() with registered subagents and MCP servers
       const events = await query({
         prompt: userPrompt,
@@ -75,63 +80,90 @@ Return your complete analysis as a valid JSON object matching the ReviewReport s
             refactoringAnalyzerAgent,
           ] as any,
           maxTurns: 12,
+          outputFormat: {
+            type: 'json_schema' as any,
+            schema: outputJsonSchema as any,
+          },
         },
       });
 
       logger.info('Received response from Agent SDK');
 
-      // Collect all events and extract the final text response
-      let finalResponse = '';
+      // Collect all events and extract the final result
+      let report: ReviewReport | null = null;
+
       for await (const event of events) {
-        if ((event as any).type === 'assistant' && (event as any).content) {
-          // Extract text from assistant message
-          for (const block of (event as any).content) {
-            if (block.type === 'text') {
-              finalResponse += block.text;
+        const eventAny = event as any;
+
+        // Log agent spawning
+        if (eventAny.type === 'agent_spawn') {
+          logger.info('Agent spawned', { agent: eventAny.agent?.name });
+        }
+
+        // Handle the final result event
+        if (eventAny.type === 'result' && eventAny.subtype === 'success') {
+          logger.info('Received final result from Agent SDK');
+
+          try {
+            let resultData: ReviewReport | null = null;
+
+            // Try to get structured_output first (if outputFormat was used)
+            if (eventAny.structured_output) {
+              logger.info('Using structured_output from result event');
+              resultData = eventAny.structured_output;
             }
+            // Fall back to parsing text if available
+            else if (eventAny.result?.text) {
+              logger.info('Parsing result text from result event');
+              const jsonMatch = eventAny.result.text.match(/\{[\s\S]*\}/);
+              if (jsonMatch) {
+                resultData = JSON.parse(jsonMatch[0]);
+              }
+            }
+            // Also check for content blocks
+            else if (eventAny.content && Array.isArray(eventAny.content)) {
+              for (const block of eventAny.content) {
+                if (block.type === 'text') {
+                  logger.info('Extracting text from content block');
+                  const jsonMatch = block.text.match(/\{[\s\S]*\}/);
+                  if (jsonMatch) {
+                    resultData = JSON.parse(jsonMatch[0]);
+                    break;
+                  }
+                }
+              }
+            }
+
+            if (!resultData) {
+              throw new Error('No valid result data found in Agent SDK response');
+            }
+
+            // Validate against schema
+            const validated = ReviewReportSchema.safeParse(resultData);
+            if (!validated.success) {
+              logger.error('Schema validation failed', validated.error);
+              throw new ReviewError(
+                'VALIDATION_ERROR',
+                'Agent response did not match ReviewReport schema',
+                { validationErrors: validated.error.errors },
+              );
+            }
+
+            report = validated.data;
+          } catch (error) {
+            if (error instanceof ReviewError) throw error;
+            throw new ReviewError(
+              'VALIDATION_ERROR',
+              `Failed to parse Agent SDK result: ${error instanceof Error ? error.message : 'Unknown error'}`,
+            );
           }
         }
-        if ((event as any).type === 'agent_spawn') {
-          logger.info('Agent spawned', { agent: (event as any).agent?.name });
-        }
       }
 
-      if (!finalResponse) {
+      if (!report) {
         throw new ReviewError(
           'API_ERROR',
-          'No text response from Agent SDK',
-        );
-      }
-
-      // Parse JSON from response
-      let report: ReviewReport;
-      try {
-        // Extract JSON from response
-        const jsonMatch = finalResponse.match(/\{[\s\S]*\}/);
-        if (!jsonMatch) {
-          throw new Error('No JSON found in Agent SDK response');
-        }
-
-        const jsonStr = jsonMatch[0];
-        const parsed = JSON.parse(jsonStr);
-
-        // Validate against schema
-        const validated = ReviewReportSchema.safeParse(parsed);
-        if (!validated.success) {
-          logger.error('Schema validation failed', validated.error);
-          throw new ReviewError(
-            'VALIDATION_ERROR',
-            'Agent response did not match ReviewReport schema',
-            { validationErrors: validated.error.errors },
-          );
-        }
-
-        report = validated.data;
-      } catch (error) {
-        if (error instanceof ReviewError) throw error;
-        throw new ReviewError(
-          'VALIDATION_ERROR',
-          `Failed to parse Agent SDK response: ${error instanceof Error ? error.message : 'Unknown error'}`,
+          'No result received from Agent SDK. Check logs for event details.',
         );
       }
 
