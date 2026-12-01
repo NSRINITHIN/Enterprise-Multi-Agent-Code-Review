@@ -4,6 +4,8 @@
  * Specializes in evaluating test completeness and suggesting specific test cases.
  */
 
+import { testCoverageAnalyzerPrompt } from '../prompts/test-coverage-analyzer.prompt.js';
+
 export const testCoverageAnalyzerAgent = {
   name: 'test-coverage-analyzer',
   description: `Specialized agent for analyzing test coverage. Focuses on:
@@ -16,13 +18,16 @@ export const testCoverageAnalyzerAgent = {
 This agent examines code structure to estimate coverage and provide actionable
 test suggestions that improve code reliability.`,
 
+  prompt: testCoverageAnalyzerPrompt,
+
   model: 'inherit',
 
   tools: [
-    {
-      type: 'use_mcp_tool',
-      mcp_server_name: 'github',
-    } as any,
+    'Read',
+    'Grep',
+    'Glob',
+    'Skill',
+    'mcp__github',
   ],
 };
 

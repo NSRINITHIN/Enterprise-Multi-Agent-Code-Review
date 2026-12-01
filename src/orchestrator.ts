@@ -2,11 +2,10 @@
  * Orchestrator
  *
  * Main coordination logic for multi-agent code review system.
- * Fetches PR data and invokes specialized subagents for analysis.
+ * Uses Claude Agent SDK to fetch PR data and invoke specialized subagents for analysis.
  */
 
-import Anthropic from '@anthropic-ai/sdk';
-import { zodToJsonSchema } from 'zod-to-json-schema';
+import { query } from '@anthropic-ai/claude-agent-sdk';
 import { ReviewReport, ReviewReportSchema, ReviewError } from './types/index.js';
 import { orchestratorPrompt } from './prompts/index.js';
 import {
@@ -14,12 +13,12 @@ import {
   testCoverageAnalyzerAgent,
   refactoringAnalyzerAgent,
 } from './agents/index.js';
+import { getMCPServerConfigs } from './config/mcp.config.js';
 import { createLogger } from './utils/logger.js';
 
 const logger = createLogger('Orchestrator');
 
 export class Orchestrator {
-  private client: Anthropic;
   private model: string;
 
   constructor() {
@@ -28,14 +27,13 @@ export class Orchestrator {
       throw new ReviewError('AUTH_FAILED', 'ANTHROPIC_API_KEY environment variable is required');
     }
 
-    this.client = new Anthropic({ apiKey });
     this.model = process.env.ANTHROPIC_MODEL || 'claude-opus-4.5-20250805';
 
     logger.info('Orchestrator initialized', { model: this.model });
   }
 
   /**
-   * Review a pull request using multi-agent coordination
+   * Review a pull request using multi-agent coordination via Claude Agent SDK
    */
   public async reviewPullRequest(
     owner: string,
@@ -45,88 +43,73 @@ export class Orchestrator {
     logger.info('Starting PR review', { owner, repo, prNumber });
 
     try {
-      // Convert ReviewReportSchema to JSON Schema for structured output
-      // @ts-ignore - Complex Zod schema causes type instantiation issues
-      const jsonSchema = zodToJsonSchema(ReviewReportSchema);
+      // Build the user prompt for the orchestrator
+      const userPrompt = `${orchestratorPrompt}
 
-      // Prepare the agent configuration
-      const agents = [
-        {
-          name: codeQualityAnalyzerAgent.name,
-          description: codeQualityAnalyzerAgent.description,
-        },
-        {
-          name: testCoverageAnalyzerAgent.name,
-          description: testCoverageAnalyzerAgent.description,
-        },
-        {
-          name: refactoringAnalyzerAgent.name,
-          description: refactoringAnalyzerAgent.description,
-        },
-      ];
-
-      // Build the message request with structured output
-      const response = await this.client.messages.create({
-        model: this.model,
-        max_tokens: 16000,
-        system: orchestratorPrompt,
-        tools: [
-          {
-            type: 'use_mcp_tool',
-            mcp_server_name: 'github',
-          },
-          {
-            type: 'use_mcp_tool',
-            mcp_server_name: 'eslint',
-          },
-          {
-            type: 'bash',
-          },
-        ] as any,
-        messages: [
-          {
-            role: 'user',
-            content: `Please review the following GitHub pull request:
 Repository: ${owner}/${repo}
-PR Number: ${prNumber}
+Pull Request Number: #${prNumber}
 
-Analyze this PR by:
-1. Fetching the pull request details using GitHub MCP tools
-2. Invoking the code-quality-analyzer agent
-3. Invoking the test-coverage-analyzer agent
-4. Invoking the refactoring-suggester agent
-5. Aggregating results into a comprehensive review report
+Please analyze this PR by:
+1. Fetching the pull request details and changed files using the GitHub MCP tools
+2. Invoking the code-quality-analyzer agent to identify security, performance, and maintainability issues
+3. Invoking the test-coverage-analyzer agent to assess test gaps
+4. Invoking the refactoring-suggester agent to suggest improvements
+5. Aggregating all results into a comprehensive ReviewReport
 
-Return your analysis as a structured JSON report.`,
-          },
-        ],
-      } as any);
+Return your complete analysis as a valid JSON object matching the ReviewReport schema.`;
 
-      logger.info('Received response from Claude', { stopReason: response.stop_reason });
+      logger.info('Invoking Claude Agent SDK with subagents', {
+        agents: ['code-quality-analyzer', 'test-coverage-analyzer', 'refactoring-suggester'],
+      });
 
-      // Extract text content from response
-      let reportText = '';
-      for (const block of response.content) {
-        if (block.type === 'text') {
-          reportText = block.text;
-          break;
+      // Use Claude Agent SDK query() with registered subagents and MCP servers
+      const events = await query({
+        prompt: userPrompt,
+        options: {
+          model: this.model,
+          mcpServers: getMCPServerConfigs() as any,
+          allowedTools: ['Agent', 'mcp__github', 'mcp__eslint'],
+          agents: [
+            codeQualityAnalyzerAgent,
+            testCoverageAnalyzerAgent,
+            refactoringAnalyzerAgent,
+          ] as any,
+          maxTurns: 12,
+        },
+      });
+
+      logger.info('Received response from Agent SDK');
+
+      // Collect all events and extract the final text response
+      let finalResponse = '';
+      for await (const event of events) {
+        if ((event as any).type === 'assistant' && (event as any).content) {
+          // Extract text from assistant message
+          for (const block of (event as any).content) {
+            if (block.type === 'text') {
+              finalResponse += block.text;
+            }
+          }
+        }
+        if ((event as any).type === 'agent_spawn') {
+          logger.info('Agent spawned', { agent: (event as any).agent?.name });
         }
       }
 
-      if (!reportText) {
+      if (!finalResponse) {
         throw new ReviewError(
           'API_ERROR',
-          'No text content in response',
+          'No text response from Agent SDK',
         );
       }
 
       // Parse JSON from response
       let report: ReviewReport;
       try {
-        // Try to find JSON in the response
-        const jsonMatch = reportText.match(/\{[\s\S]*\}/);
+        // Extract JSON from response
+        const jsonMatch = finalResponse.match(/\{[\s\S]*\}/);
         if (!jsonMatch) {
-          throw new Error('No JSON found in response');
+          throw new Error('No JSON found in Agent SDK response');
         }
 
         const jsonStr = jsonMatch[0];
@@ -138,7 +121,7 @@ Return your analysis as a structured JSON report.`,
           logger.error('Schema validation failed', validated.error);
           throw new ReviewError(
             'VALIDATION_ERROR',
-            'Response did not match ReviewReport schema',
+            'Agent response did not match ReviewReport schema',
             { validationErrors: validated.error.errors },
           );
         }
@@ -148,7 +131,7 @@ Return your analysis as a structured JSON report.`,
         if (error instanceof ReviewError) throw error;
         throw new ReviewError(
           'VALIDATION_ERROR',
-          `Failed to parse orchestrator response: ${error instanceof Error ? error.message : 'Unknown error'}`,
+          `Failed to parse Agent SDK response: ${error instanceof Error ? error.message : 'Unknown error'}`,
         );
       }
 

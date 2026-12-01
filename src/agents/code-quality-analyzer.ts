@@ -5,6 +5,8 @@
  * and maintainability concerns.
  */
 
+import { codeQualityAnalyzerPrompt } from '../prompts/code-quality-analyzer.prompt.js';
+
 export const codeQualityAnalyzerAgent = {
   name: 'code-quality-analyzer',
   description: `Specialized agent for analyzing code quality. Focuses on identifying:
@@ -17,18 +19,17 @@ This agent uses Claude Skills to leverage domain-specific knowledge for security
 and code review patterns. It examines code files to identify issues and provides
 actionable recommendations.`,
 
+  prompt: codeQualityAnalyzerPrompt,
+
   model: 'inherit',
 
   tools: [
-    {
-      type: 'use_mcp_tool',
-      mcp_server_name: 'github',
-    } as any,
-    {
-      type: 'use_mcp_tool',
-      mcp_server_name: 'eslint',
-    } as any,
-    // Skill tool will be added by the orchestrator
+    'Read',
+    'Grep',
+    'Glob',
+    'Skill',
+    'mcp__github',
+    'mcp__eslint',
   ],
 };
 
