@@ -2,7 +2,7 @@
 
 A sophisticated multi-agent code review system using Claude AI and the Model Context Protocol (MCP). This system analyzes GitHub pull requests using three specialized AI agents working in coordination.
 
-## 🎯 Overview
+## Overview
 
 The system leverages Claude's Agent SDK to orchestrate three specialized subagents:
 
@@ -12,7 +12,7 @@ The system leverages Claude's Agent SDK to orchestrate three specialized subagen
 
 Each agent uses MCP to interact with GitHub and ESLint for real-time code analysis.
 
-## 🏗️ Architecture
+## Architecture
 
 ```
 ┌─────────────────────────────────────────────────────────┐
@@ -29,7 +29,7 @@ Each agent uses MCP to interact with GitHub and ESLint for real-time code analys
    MCP      MCP     (Security)  (Best Practices)
 ```
 
-## 📋 Key Features
+## Key Features
 
 - **Multi-Agent Coordination**: Three specialized agents analyze different aspects of code
 - **Structured Output**: Zod-validated JSON schemas ensure consistent, parseable results
@@ -39,7 +39,7 @@ Each agent uses MCP to interact with GitHub and ESLint for real-time code analys
 - **CLI Application**: User-friendly command-line interface with validation
 - **Comprehensive Testing**: Unit tests for all schemas and utilities
 
-## 🚀 Quick Start
+## Quick Start
 
 ### Prerequisites
 
@@ -106,7 +106,7 @@ npm test
 npm run build
 ```
 
-## 📊 Report Formats
+## Report Formats
 
 ### JSON Report
 Complete structured data with all findings:
@@ -138,7 +138,7 @@ Formatted web-viewable report with:
 - Interactive sections for each analysis type
 - Professional styling
 
-## 🔧 Configuration
+## Configuration
 
 ### Environment Variables
 
@@ -173,7 +173,7 @@ claude-sonnet-4-20250514
 anthropic.claude-3-opus-20240229-v1:0
 ```
 
-## 📁 Project Structure
+## Project Structure
 
 ```
 enterprise-code-review/
@@ -212,7 +212,7 @@ enterprise-code-review/
 └── README.md
 ```
 
-## 🧪 Testing
+## Testing
 
 ### Run All Tests
 ```bash
@@ -229,7 +229,7 @@ npm test -- --ui
 npm test -- --coverage
 ```
 
-## 🔐 Security
+## Security
 
 - **No Hardcoded Secrets**: All credentials loaded from environment variables
 - **Input Validation**: Command-line arguments and environment variables validated
@@ -237,7 +237,7 @@ npm test -- --coverage
 - **Rate Limiting**: Prevents API throttling with sliding window implementation
 - **Retry Logic**: Exponential backoff with jitter for resilience
 
-## 🤝 Integration
+## Integration
 
 ### GitHub MCP Server
 
@@ -257,14 +257,14 @@ Agents leverage Claude Skills for specialized domain knowledge:
 - `javascript-best-practices` - JavaScript patterns and practices
 - `code-review-best-practices` - General code review guidelines
 
-## 📈 Performance Considerations
+## Performance Considerations
 
 - **Rate Limiting**: Configurable limits prevent API throttling
 - **Timeout Protection**: Operations timeout after 30 seconds to prevent hanging
 - **Retry Logic**: Exponential backoff handles transient failures
 - **Sliding Window**: Smooth rate limiting vs. fixed time buckets
 
-## 🐛 Troubleshooting
+## Troubleshooting
 
 ### "ANTHROPIC_API_KEY not found"
 Solution: Set the environment variable in `.env` or export it:
@@ -291,7 +291,7 @@ MAX_TOKENS_PER_MINUTE=60000
 MAX_CONCURRENT_REQUESTS=3
 ```
 
-## 📚 Documentation
+## Documentation
 
 ### Agents
 
@@ -325,7 +325,7 @@ All data is validated using Zod schemas in `src/types/index.ts`:
 - **logger.ts**: Structured logging with levels
 - **report-generator.ts**: Multi-format report generation
 
-## 🎓 Example Workflow
+## Example Workflow
 
 1. **Trigger Analysis**
    ```bash
@@ -351,11 +351,11 @@ All data is validated using Zod schemas in `src/types/index.ts`:
    - `reports/udacity_cd14715-simple-todo-app_1.md`
    - `reports/udacity_cd14715-simple-todo-app_1.html`
 
-## 📄 License
+## License
 
 This project is provided as part of the Udacity AI Engineering course.
 
-## 🤖 Built With
+## Built With
 
 - [Claude AI](https://www.anthropic.com/claude)
 - [Claude Agent SDK](https://github.com/anthropics/anthropic-sdk-python)
@@ -364,7 +364,7 @@ This project is provided as part of the Udacity AI Engineering course.
 - [Zod](https://zod.dev/)
 - [Vitest](https://vitest.dev/)
 
-## 📞 Support
+## Support
 
 For issues and questions:
 1. Check the [Troubleshooting](#troubleshooting) section

@@ -62,7 +62,7 @@ GITHUB_TOKEN=ghp_...
 npm test
 ```
 
-You should see all tests passing ✅
+You should see all tests passing
 
 ## Step 4: Run Your First Analysis
 
@@ -82,7 +82,7 @@ Initializing orchestrator
 Starting review of octocat/Hello-World#1
 Generating reports
 ============================================================
-✅ Code review completed successfully
+Code review completed successfully
 ============================================================
 Generated reports:
   📄 JSON: ./reports/octocat_Hello-World_1.json
@@ -265,14 +265,14 @@ Your PR on GitHub
 ## What's Next?
 
 The system is ready to:
-- ✅ Analyze GitHub pull requests
-- ✅ Provide comprehensive code reviews
-- ✅ Generate actionable recommendations
-- ✅ Create multiple report formats
-- ✅ Handle errors gracefully
-- ✅ Respect rate limits
+- Analyze GitHub pull requests
+- Provide comprehensive code reviews
+- Generate actionable recommendations
+- Create multiple report formats
+- Handle errors gracefully
+- Respect rate limits
 
-Enjoy using your Enterprise Multi-Agent Code Review System! 🚀
+Enjoy using your Enterprise Multi-Agent Code Review System!
 
 ---
 
