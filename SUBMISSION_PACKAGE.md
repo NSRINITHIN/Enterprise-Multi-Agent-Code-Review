@@ -5,7 +5,6 @@
 
 **Repository**: https://github.com/NSRINITHIN/Enterprise-Multi-Agent-Code-Review
 
-**Last Updated**: December 1, 2024
 
 ---
 
