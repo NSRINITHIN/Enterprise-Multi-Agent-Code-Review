@@ -20,5 +20,3 @@ dist/
 *.sw?
 coverage/
 .nyc_output/
-reports/
-!reports/.gitkeep
