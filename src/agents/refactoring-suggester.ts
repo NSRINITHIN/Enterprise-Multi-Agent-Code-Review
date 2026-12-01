@@ -4,8 +4,6 @@
  * Specializes in identifying code improvement opportunities and modernization.
  */
 
-import { Tool } from '@anthropic-ai/sdk/resources/messages.js';
-
 export const refactoringAnalyzerAgent = {
   name: 'refactoring-suggester',
   description: `Specialized agent for identifying refactoring opportunities. Focuses on:
@@ -25,7 +23,7 @@ improvements rather than bug fixes.`,
     {
       type: 'use_mcp_tool',
       mcp_server_name: 'github',
-    } as Tool & { type: 'use_mcp_tool'; mcp_server_name: string },
+    } as any,
   ],
 };
 

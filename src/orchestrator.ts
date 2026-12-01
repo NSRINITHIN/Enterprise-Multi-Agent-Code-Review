@@ -46,6 +46,7 @@ export class Orchestrator {
 
     try {
       // Convert ReviewReportSchema to JSON Schema for structured output
+      // @ts-ignore - Complex Zod schema causes type instantiation issues
       const jsonSchema = zodToJsonSchema(ReviewReportSchema);
 
       // Prepare the agent configuration

@@ -5,8 +5,6 @@
  * and maintainability concerns.
  */
 
-import { Tool } from '@anthropic-ai/sdk/resources/messages.js';
-
 export const codeQualityAnalyzerAgent = {
   name: 'code-quality-analyzer',
   description: `Specialized agent for analyzing code quality. Focuses on identifying:
@@ -25,11 +23,11 @@ actionable recommendations.`,
     {
       type: 'use_mcp_tool',
       mcp_server_name: 'github',
-    } as Tool & { type: 'use_mcp_tool'; mcp_server_name: string },
+    } as any,
     {
       type: 'use_mcp_tool',
       mcp_server_name: 'eslint',
-    } as Tool & { type: 'use_mcp_tool'; mcp_server_name: string },
+    } as any,
     // Skill tool will be added by the orchestrator
   ],
 };

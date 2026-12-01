@@ -4,8 +4,6 @@
  * Specializes in evaluating test completeness and suggesting specific test cases.
  */
 
-import { Tool } from '@anthropic-ai/sdk/resources/messages.js';
-
 export const testCoverageAnalyzerAgent = {
   name: 'test-coverage-analyzer',
   description: `Specialized agent for analyzing test coverage. Focuses on:
@@ -24,7 +22,7 @@ test suggestions that improve code reliability.`,
     {
       type: 'use_mcp_tool',
       mcp_server_name: 'github',
-    } as Tool & { type: 'use_mcp_tool'; mcp_server_name: string },
+    } as any,
   ],
 };
 
